@@ -30,10 +30,14 @@ the TN-H413 rev D remote command API over TCP (port 14500).
 | `button` — Macro … | One button per macro (`@RUNMACRO`) |
 | `sensor` — H331/H332/H335 temperature | Board temperatures (`@HEALTH TEMPERATURE`) |
 | `sensor` — Last seen | When the processor last answered |
+| `sensor` — IP address | The address Home Assistant uses to reach the processor |
 | `binary_sensor` — Connection | On while the processor responds |
 | `binary_sensor` — H331…H338 supply fault | Per-board supply rails (`@HEALTH …VOLTS`) |
 | `binary_sensor` — CPU supply fault | The H336 `vcpu` flag |
 | `binary_sensor` — Phantom power | The H336 48 V rail |
+
+The device page also shows the processor's MAC address, firmware version and
+serial number under *Device info*.
 
 Other properties: optional NetCmd/Setup password (`@AUTH` on connect), a single
 persistent TCP connection with automatic reconnect, and polling so Home

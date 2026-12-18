@@ -87,6 +87,10 @@ async def test_setup_and_unload(
     )
     assert device is not None
     assert device.sw_version == "3.1.2"
+    assert device.connections == {(dr.CONNECTION_NETWORK_MAC, "08:00:77:12:45:78")}
+
+    address = hass.states.get(_entity_id(hass, Platform.SENSOR, "ip_address"))
+    assert address.state == HOST
 
     player = hass.states.get(_entity_id(hass, Platform.MEDIA_PLAYER, "media_player"))
     assert player.state == STATE_ON
@@ -130,6 +134,15 @@ async def test_setup_processor_off(
     assert player.state == STATE_OFF
     connection = hass.states.get(_entity_id(hass, Platform.BINARY_SENSOR, "connectivity"))
     assert connection.state == STATE_OFF
+
+    # The MAC saved by the config flow and the address stay visible while it is off.
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, MAC), mock_config_entry.entry_id
+    )
+    assert device is not None
+    assert device.connections == {(dr.CONNECTION_NETWORK_MAC, "08:00:77:12:45:78")}
+    address = hass.states.get(_entity_id(hass, Platform.SENSOR, "ip_address"))
+    assert address.state == HOST
 
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
     await hass.async_block_till_done()

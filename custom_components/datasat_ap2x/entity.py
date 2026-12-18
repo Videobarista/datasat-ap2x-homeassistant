@@ -7,11 +7,11 @@ import logging
 from typing import Any
 
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import Ap2xConnectionError, Ap2xError, Ap2xInvalidArgument
-from .const import DOMAIN, MANUFACTURER, MODEL
+from .const import CONF_MAC, DOMAIN, MANUFACTURER, MODEL
 from .coordinator import Ap2xCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,8 +28,12 @@ class Ap2xEntity(CoordinatorEntity[Ap2xCoordinator]):
         self._entry = entry
         self._runtime_data = runtime_data
         self._attr_unique_id = f"{entry.unique_id or entry.entry_id}_{key}"
+        # The MAC address shows under device info. The one saved by the config flow
+        # covers a processor that was switched off when Home Assistant started.
+        mac = runtime_data.system.mac or entry.data.get(CONF_MAC)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.unique_id or entry.entry_id)},
+            connections={(CONNECTION_NETWORK_MAC, format_mac(mac))} if mac else set(),
             manufacturer=MANUFACTURER,
             model=MODEL,
             name=entry.title,

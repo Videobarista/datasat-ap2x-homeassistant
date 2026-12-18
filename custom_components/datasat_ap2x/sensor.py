@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import EntityCategory, UnitOfTemperature
+from homeassistant.const import CONF_HOST, EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -27,6 +27,7 @@ async def async_setup_entry(
         for index, board in enumerate(BOARDS)
     ]
     entities.append(Ap2xLastSeenSensor(runtime_data, entry))
+    entities.append(Ap2xAddressSensor(runtime_data, entry))
     async_add_entities(entities)
 
 
@@ -89,3 +90,21 @@ class Ap2xLastSeenSensor(Ap2xEntity, SensorEntity):
     def native_value(self) -> datetime | None:
         """Return when the processor last answered."""
         return self.coordinator.data.last_seen
+
+
+class Ap2xAddressSensor(Ap2xEntity, SensorEntity):
+    """The address Home Assistant uses to reach the processor, as set in the config flow."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:ip-network"
+    _attr_name = "IP address"
+
+    def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
+        """Initialise the address sensor."""
+        super().__init__(runtime_data, entry, "ip_address")
+        self._attr_native_value = entry.data[CONF_HOST]
+
+    @property
+    def available(self) -> bool:
+        """The configured address is known, also while the processor is off."""
+        return True
