@@ -14,9 +14,9 @@ updates:
     labels:
       - "dependencies"
 
-  # Test and lint tools (requirements_test.txt, requirements_lint.txt). The test
-  # plugin pins the Home Assistant release the tests run against, so this keeps
-  # the tests on a current Home Assistant. One pull request per month at most.
+  # Test and lint tools (requirements_test.txt, requirements_lint.txt). Home
+  # Assistant and its test package share a version number; the group below keeps
+  # them in one pull request, so they move together. One pull request per month at most.
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
