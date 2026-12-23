@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.datasat_ap2x.api import Ap2xAuthError, Ap2xConnectionError, Ap2xProtocolError
 from custom_components.datasat_ap2x.const import (

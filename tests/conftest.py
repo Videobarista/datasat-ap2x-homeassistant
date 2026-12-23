@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.datasat_ap2x.api import Ap2xCapabilities, Ap2xSystemInfo, Ap2xVolts
 from custom_components.datasat_ap2x.const import CONF_MAC, CONF_SERIAL, DOMAIN
@@ -100,11 +100,6 @@ def make_client() -> MagicMock:
     client.run_macro = AsyncMock(return_value=True)
     client.pulse_gpio = AsyncMock(return_value=True)
     return client
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Let Home Assistant load the integration from custom_components."""
 
 
 @pytest.fixture
