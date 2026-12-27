@@ -108,8 +108,9 @@ async def test_setup_and_unload(
     assert connection.state == STATE_ON
     phantom = hass.states.get(_entity_id(hass, Platform.BINARY_SENSOR, "phantom_power"))
     assert phantom.state == STATE_OFF
-    missing_board = hass.states.get(_entity_id(hass, Platform.BINARY_SENSOR, "volts_h338"))
-    assert missing_board.state == STATE_UNAVAILABLE
+    # The H338 board is not fitted, so it gets no supply sensor.
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id(Platform.BINARY_SENSOR, DOMAIN, f"{MAC}_volts_h338") is None
 
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
     await hass.async_block_till_done()

@@ -298,3 +298,32 @@ async def test_volume_in_db(
     player = hass.states.get(_entity_id(hass, Platform.MEDIA_PLAYER, "media_player"))
     assert player.attributes["volume_db"] == -20.0
     await _unload(hass, mock_config_entry)
+
+
+async def test_sensor_for_missing_board_is_removed(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A supply sensor an earlier version made for a board that is not fitted goes away."""
+    mock_config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        Platform.BINARY_SENSOR, DOMAIN, f"{MAC}_volts_h338", config_entry=mock_config_entry
+    )
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(old.entity_id) is None
+    assert registry.async_get_entity_id(Platform.BINARY_SENSOR, DOMAIN, f"{MAC}_volts_h336")
+    await _unload(hass, mock_config_entry)
+
+
+async def test_all_boards_while_processor_is_off(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """Before the unit has answered, it is unknown which boards are fitted: all get a sensor."""
+    offline = Ap2xConnectionError("no route to host")
+    mock_client.get_system_info.side_effect = offline
+    mock_client.get_fader.side_effect = offline
+    await _setup(hass, mock_config_entry)
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id(Platform.BINARY_SENSOR, DOMAIN, f"{MAC}_volts_h338")
+    await _unload(hass, mock_config_entry)

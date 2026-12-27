@@ -5,10 +5,12 @@ from __future__ import annotations
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import Ap2xConfigEntry, Ap2xRuntimeData
 from .api import VOLTS_BOARDS
+from .const import DOMAIN
 from .entity import Ap2xEntity
 
 # Coordinator-based: no polling of their own, no limit on parallel updates.
@@ -23,10 +25,25 @@ async def async_setup_entry(
     entry: Ap2xConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the connectivity, supply and phantom power sensors."""
+    """Set up the connectivity, supply and phantom power sensors.
+
+    A supply sensor is only made for a board that is fitted. A board the unit
+    reports as not fitted ("NA") gets none, and a sensor an earlier version made
+    for it is removed. While the unit has not answered yet, every board gets one.
+    """
     runtime_data = entry.runtime_data
+    volts = runtime_data.coordinator.data.volts
+    registry = er.async_get(hass)
     entities: list[BinarySensorEntity] = [Ap2xConnectivitySensor(runtime_data, entry)]
-    entities.extend(Ap2xVoltsSensor(runtime_data, entry, board) for board in VOLTS_BOARDS)
+    for board in VOLTS_BOARDS:
+        sensor = Ap2xVoltsSensor(runtime_data, entry, board)
+        record = volts.get(board)
+        if record is None or record.present:
+            entities.append(sensor)
+            continue
+        entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, sensor.unique_id)
+        if entity_id is not None:
+            registry.async_remove(entity_id)
     entities.append(Ap2xCpuPowerSensor(runtime_data, entry))
     entities.append(Ap2xPhantomPowerSensor(runtime_data, entry))
     async_add_entities(entities)

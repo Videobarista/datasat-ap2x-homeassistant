@@ -58,7 +58,7 @@ Which optional commands a unit accepts depends on its firmware; see
 | `sensor` — Last seen | When the processor last answered (disabled by default) |
 | `sensor` — IP address | The address Home Assistant uses to reach the processor |
 | `binary_sensor` — Connection | On while the processor responds |
-| `binary_sensor` — H331…H338 supply fault | Per-board supply rails (`@HEALTH …VOLTS`) |
+| `binary_sensor` — H331…H338 supply fault | Per-board supply rails (`@HEALTH …VOLTS`), only for boards that are fitted |
 | `binary_sensor` — CPU supply fault | The H336 `vcpu` flag |
 | `binary_sensor` — Phantom power | The H336 48 V rail |
 
