@@ -31,6 +31,9 @@ from .entity import Ap2xEntity
 
 _LOGGER = logging.getLogger(__name__)
 
+# One TCP connection to the processor: send one command at a time.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -65,7 +68,13 @@ class Ap2xMediaPlayer(Ap2xEntity, MediaPlayerEntity):
 
     @property
     def available(self) -> bool:
-        """Stay available while the unit is off so turn_on remains usable."""
+        """Stay available while the processor does not answer, and report it as off.
+
+        These processors are switched off at the rack every day. A unit that does
+        not answer is off, as Home Assistant shows for a TV that is switched off,
+        so a dashboard does not turn red every night. Controls that need an
+        answer from the unit (fader, mutes, macros, sensors) are unavailable then.
+        """
         return self.coordinator.last_update_success
 
     @property
@@ -189,31 +198,51 @@ class Ap2xMediaPlayer(Ap2xEntity, MediaPlayerEntity):
         )
 
     async def async_turn_on(self) -> None:
-        """Leave standby, using the unit's own power command where available."""
+        """Leave standby, using the unit's own power command where available.
+
+        After the external power switch is turned on the unit is still starting
+        up, so a processor that does not answer yet is not an error then.
+        """
+        booting = self._power_switch is not None
         await self._call_power_switch(SERVICE_TURN_ON)
 
         if self._capabilities.power:
-            await self._async_send(lambda: self.coordinator.client.set_power(True), "leave standby")
+            await self._async_send(
+                lambda: self.coordinator.client.set_power(True),
+                "leave standby",
+                tolerate_offline=booting,
+            )
 
         macro = self._entry.options.get(CONF_POWER_ON_MACRO)
         if macro:
             await self._async_send(
-                lambda: self.coordinator.client.run_macro(macro), f"run power-on macro '{macro}'"
+                lambda: self.coordinator.client.run_macro(macro),
+                f"run power-on macro '{macro}'",
+                tolerate_offline=booting,
             )
 
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self) -> None:
-        """Run the standby macro, then put the unit in standby."""
+        """Run the standby macro, put the unit in standby, then cut the mains power.
+
+        With an external power switch, a unit that no longer answers is still
+        switched off at the mains, so that is not an error then.
+        """
+        mains = self._power_switch is not None
         macro = self._entry.options.get(CONF_POWER_OFF_MACRO)
         if macro:
             await self._async_send(
-                lambda: self.coordinator.client.run_macro(macro), f"run standby macro '{macro}'"
+                lambda: self.coordinator.client.run_macro(macro),
+                f"run standby macro '{macro}'",
+                tolerate_offline=mains,
             )
 
         if self._capabilities.power:
             await self._async_send(
-                lambda: self.coordinator.client.set_power(False), "enter standby"
+                lambda: self.coordinator.client.set_power(False),
+                "enter standby",
+                tolerate_offline=mains,
             )
 
         await self._call_power_switch(SERVICE_TURN_OFF)
@@ -226,10 +255,11 @@ class Ap2xMediaPlayer(Ap2xEntity, MediaPlayerEntity):
             return
         domain = entity_id.split(".", 1)[0]
         if domain not in POWER_SWITCH_DOMAINS:
-            _LOGGER.warning(
-                "Ignoring power switch %s: not a switch, input_boolean or light", entity_id
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_power_switch",
+                translation_placeholders={"entity_id": entity_id},
             )
-            return
         await self.hass.services.async_call(
             domain, service, {ATTR_ENTITY_ID: entity_id}, blocking=True
         )

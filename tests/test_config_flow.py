@@ -18,16 +18,22 @@ from custom_components.datasat_ap2x.const import (
     CONF_SERIAL,
     DOMAIN,
 )
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_DHCP, SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .conftest import HOST, MAC, PORT, SERIAL, TITLE, make_system_info
 
 pytestmark = pytest.mark.usefixtures("mock_setup_entry")
 
 USER_INPUT = {CONF_HOST: HOST, CONF_PORT: PORT, CONF_PASSWORD: ""}
+
+NEW_HOST = "192.0.2.21"
+# A MAC address in the block Datasat registered with the IEEE, as DHCP reports it.
+DISCOVERED_MAC = "0050c2b2d0ab"
+DHCP_INFO = DhcpServiceInfo(ip=NEW_HOST, hostname="ap20", macaddress=DISCOVERED_MAC)
 
 
 async def test_user_flow(hass: HomeAssistant, mock_client: MagicMock) -> None:
@@ -190,3 +196,180 @@ async def test_options_flow_unsafe_names(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert mock_config_entry.options[CONF_ENABLE_PULSE] is True
+
+
+async def test_dhcp_discovery_adds_processor(hass: HomeAssistant, mock_client: MagicMock) -> None:
+    """A processor found by DHCP is added after confirming, at the discovered address."""
+    mock_client.get_system_info.return_value = make_system_info(mac="0050C2B2D0AB")
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP_INFO
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    assert result["description_placeholders"] == {"host": NEW_HOST}
+
+    mock_client.get_system_info.side_effect = Ap2xAuthError("SECERR")
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_PASSWORD: ""})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    mock_client.get_system_info.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "netcmd"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == f"Datasat AP20/AP25 ({NEW_HOST})"
+    assert result["data"][CONF_HOST] == NEW_HOST
+    assert result["data"][CONF_PORT] == PORT
+    assert result["data"][CONF_PASSWORD] == "netcmd"
+    assert result["result"].unique_id == "0050C2B2D0AB"
+
+
+async def test_dhcp_discovery_of_configured_processor(
+    hass: HomeAssistant, mock_client: MagicMock
+) -> None:
+    """A known processor at its known address is not offered again."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:50:C2:B2:D0:AB",
+        data={**USER_INPUT, CONF_HOST: NEW_HOST, CONF_MAC: "00:50:C2:B2:D0:AB"},
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP_INFO
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    mock_client.connect.assert_not_awaited()
+
+
+async def test_dhcp_discovery_updates_moved_processor(
+    hass: HomeAssistant, mock_client: MagicMock
+) -> None:
+    """A known processor that got a new IP address is followed to it."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="0050C2B2D0AB",
+        title=TITLE,
+        data={**USER_INPUT, CONF_MAC: "0050C2B2D0AB"},
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP_INFO
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == NEW_HOST
+
+
+async def test_dhcp_discovery_ignored_processor(hass: HomeAssistant) -> None:
+    """A processor the user chose to ignore is not offered again."""
+    MockConfigEntry(domain=DOMAIN, unique_id="0050C2B2D0AB", source="ignore").add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP_INFO
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_reauth_flow(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A new password is checked against the processor and stored."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+
+    mock_client.get_system_info.side_effect = Ap2xAuthError("SECERR")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "wrong"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    mock_client.get_system_info.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "netcmd"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert mock_config_entry.data[CONF_PASSWORD] == "netcmd"
+
+
+async def test_reauth_flow_other_processor(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A different processor at the address is refused during re-authentication."""
+    mock_config_entry.add_to_hass(hass)
+    mock_client.get_system_info.return_value = make_system_info(mac="0050C2B2D0AB")
+    result = await mock_config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "netcmd"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_device"
+    assert mock_config_entry.data[CONF_PASSWORD] == ""
+
+
+async def test_reconfigure_flow(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """The address and port can change; the title follows a default title."""
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry, data={**mock_config_entry.data, CONF_PASSWORD: "netcmd"}
+    )
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+
+    mock_client.get_system_info.side_effect = Ap2xConnectionError("refused")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: NEW_HOST, CONF_PORT: 14501}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    mock_client.get_system_info.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: NEW_HOST, CONF_PORT: 14501}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data[CONF_HOST] == NEW_HOST
+    assert mock_config_entry.data[CONF_PORT] == 14501
+    # An empty password field keeps the password that was set.
+    assert mock_config_entry.data[CONF_PASSWORD] == "netcmd"
+    assert mock_config_entry.title == f"Datasat AP20/AP25 ({NEW_HOST})"
+
+
+async def test_reconfigure_keeps_custom_title(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A title the user chose stays, and a new password replaces the old one."""
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, title="Screen 3")
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: NEW_HOST, CONF_PORT: PORT, CONF_PASSWORD: "netcmd"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.title == "Screen 3"
+    assert mock_config_entry.data[CONF_PASSWORD] == "netcmd"
+
+
+async def test_reconfigure_other_processor(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """Pointing the entry at a different processor is refused."""
+    mock_config_entry.add_to_hass(hass)
+    mock_client.get_system_info.return_value = make_system_info(mac="0050C2B2D0AB")
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: NEW_HOST, CONF_PORT: PORT}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_device"
+    assert mock_config_entry.data[CONF_HOST] == HOST

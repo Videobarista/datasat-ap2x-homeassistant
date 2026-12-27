@@ -8,6 +8,7 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
@@ -46,9 +47,12 @@ class Ap2xCoordinator(DataUpdateCoordinator[Ap2xData]):
     """Poll the AP20/AP25 over a persistent TCP connection.
 
     Operational values are read every cycle; temperatures and supply voltages
-    change slowly and are read about once a minute. An unreachable unit is
-    normal operation and is logged at debug level only. A unit that answers
-    nonsense, or refuses the password, is logged once until it recovers.
+    change slowly and are read about once a minute. A unit that stops answering
+    is logged once at info level, and once more when it answers again: these
+    units are switched off at the rack daily, so that is normal operation and
+    never a warning or an error. The Connection sensor shows it too. A unit
+    that answers nonsense is logged once until it recovers. A refused password
+    starts Home Assistant's re-authentication flow.
     """
 
     config_entry: ConfigEntry
@@ -96,13 +100,19 @@ class Ap2xCoordinator(DataUpdateCoordinator[Ap2xData]):
             await self._async_update_health(data)
         except Ap2xConnectionError as err:
             if self._was_reachable is not False:
-                _LOGGER.debug(
-                    "Processor at %s stopped responding, reporting it as off: %s",
+                _LOGGER.info(
+                    "Processor at %s is not reachable, reporting it as off: %s",
                     self.client.host,
                     err,
                 )
             self._was_reachable = False
             return data
+        except Ap2xAuthError as err:
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN,
+                translation_key="invalid_auth",
+                translation_placeholders={"host": self.client.host},
+            ) from err
         except Ap2xError as err:
             # The unit answered, but the exchange went wrong: a real fault, logged once.
             self._report_problem(err)
@@ -113,7 +123,7 @@ class Ap2xCoordinator(DataUpdateCoordinator[Ap2xData]):
             _LOGGER.info("Processor at %s is answering normally again", self.client.host)
             self._problem = None
         elif self._was_reachable is False:
-            _LOGGER.debug("Processor at %s is responding again", self.client.host)
+            _LOGGER.info("Processor at %s is reachable again", self.client.host)
         self._was_reachable = True
         data.reachable = True
         data.last_seen = dt_util.utcnow()
@@ -126,10 +136,7 @@ class Ap2xCoordinator(DataUpdateCoordinator[Ap2xData]):
             _LOGGER.debug("Still failing to poll %s: %s", self.client.host, err)
             return
         self._problem = problem
-        if isinstance(err, Ap2xAuthError):
-            _LOGGER.error("Processor at %s refuses the password: %s", self.client.host, err)
-        else:
-            _LOGGER.warning("Unexpected answer from the processor at %s: %s", self.client.host, err)
+        _LOGGER.warning("Unexpected answer from the processor at %s: %s", self.client.host, err)
 
     async def _async_update_health(self, data: Ap2xData) -> None:
         """Read temperatures and supply voltages at a slower cadence."""

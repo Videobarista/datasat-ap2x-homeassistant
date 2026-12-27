@@ -319,3 +319,147 @@ async def test_timeout_names_the_reason() -> None:
 def test_reason_is_never_empty(err: BaseException, expected: str) -> None:
     """Every network error is described, also when it carries no message."""
     assert _reason(err) == expected
+
+
+# ---- Connecting, logging in and odd replies --------------------------------
+
+
+@pytest.fixture
+def short_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the client give up quickly on a silent processor."""
+    monkeypatch.setattr("custom_components.datasat_ap2x.api._TIMEOUT", 0.01)
+
+
+@pytest.mark.parametrize(
+    ("reply", "level"),
+    [("AUTH OP", "OP"), ("AUTH SETUP", AUTH_LEVEL_SETUP), ("AUTH WELCOME", None)],
+)
+async def test_login_levels(reply: str, level: str | None) -> None:
+    """The reply to AUTH tells which password was used; an unknown reply is no level."""
+    device = FakeAP20(AUTH=reply)
+    client = Ap2xClient(HOST, 14500, "netcmd")
+    with connected_to(device):
+        await client.connect()
+        await client.connect()  # already connected: nothing happens
+    assert client.auth_level == level
+    assert device.sent == ["@AUTH netcmd"]
+    await client.disconnect()
+
+
+async def test_login_refused() -> None:
+    """SECERR closes the connection and reports a refused password."""
+    client = Ap2xClient(HOST, 14500, "wrong")
+    with connected_to(FakeAP20(AUTH="SECERR")), pytest.raises(Ap2xAuthError):
+        await client.connect()
+    assert not client.connected
+
+
+async def test_login_unanswered(short_timeout: None) -> None:
+    """A processor that does not answer AUTH is treated as unreachable."""
+    client = Ap2xClient(HOST, 14500, "netcmd")
+    with connected_to(FakeAP20(AUTH=None)), pytest.raises(Ap2xConnectionError) as caught:
+        await client.connect()
+    assert "Authentication" in str(caught.value)
+    assert not client.connected
+
+
+async def test_connection_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refused TCP connection is reported with its reason."""
+
+    async def refuse(*args: object, **kwargs: object) -> None:
+        raise ConnectionRefusedError(111, "Connection refused")
+
+    monkeypatch.setattr("custom_components.datasat_ap2x.api.asyncio.open_connection", refuse)
+    client = Ap2xClient(HOST)
+    with pytest.raises(Ap2xConnectionError, match="Connection refused"):
+        await client.connect()
+
+
+async def test_close_error_is_only_logged() -> None:
+    """An error while closing the socket does not reach the caller."""
+    device = FakeAP20()
+    client = Ap2xClient(HOST)
+    with connected_to(device):
+        await client.connect()
+
+    async def broken() -> None:
+        raise OSError("already gone")
+
+    client._writer.wait_closed = broken  # type: ignore[union-attr]
+    with captured_log() as records:
+        await client.disconnect()
+        await client.disconnect()  # nothing left to close
+    assert "already gone" in _text(records)
+
+
+async def test_unsupported_probe_command_times_out(short_timeout: None) -> None:
+    """A command the unit ignores counts as unsupported."""
+    client = Ap2xClient(HOST)
+    with connected_to(FakeAP20(VOLUME=None)):
+        assert await client.try_command("VOLUME", timeout=0.01) is None
+    await client.disconnect()
+
+
+async def test_system_info_without_mac_in_system_reply() -> None:
+    """Firmware that leaves the MAC out of @SYSTEM is asked with @MAC."""
+    device = FakeAP20(SYSTEM="VER 3.0.0\nnonsense", MAC=f"MAC {MAC}")
+    client = Ap2xClient(HOST)
+    with connected_to(device):
+        info = await client.get_system_info()
+    assert info.mac == MAC
+    assert "@MAC" in device.sent
+    await client.disconnect()
+
+
+async def test_setters_and_refusals() -> None:
+    """Writes are clamped to their range; refusals are logged as warnings, not raised."""
+    device = FakeAP20(
+        MONITORLEVEL="MONITORLEVEL 100",
+        VOLUME="ERR",
+        SCR="OK",
+        RUNMACRO="ERR unknown macro",
+        PULSE="ERR",
+    )
+    client = Ap2xClient(HOST)
+    with connected_to(device), captured_log() as records:
+        await client.set_monitor_level(250)
+        await client.set_volume_db(-5)
+        await client.set_screensaver(True)
+        assert await client.run_macro("FORMAT_1") is False
+        assert await client.pulse_gpio(3) is False
+    assert "@MONITORLEVEL 100" in device.sent
+    assert "@VOLUME 0" in device.sent
+    assert "@SCR OFF" in device.sent
+    text = _text(records)
+    assert "refused 'VOLUME 0'" in text
+    assert "was not executed" in text
+    assert "was not accepted" in text
+    await client.disconnect()
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ("HEALTH H336VOLTS NA", (False, None, [])),
+        ("HEALTH H336VOLTS x,y", (True, None, [None])),
+        ("HEALTH H336VOLTS 0,3.3,5.0", (True, False, [3.3, 5.0])),
+        ("HEALTH H336VOLTS 7,3.3", (True, None, [3.3])),
+    ],
+)
+async def test_voltage_records(reply: str, expected: tuple) -> None:
+    """Missing boards, unreadable records and fault flags are told apart."""
+    client = Ap2xClient(HOST)
+    with connected_to(FakeAP20(HEALTH=reply)):
+        record = await client.get_volts("H336")
+    assert (record.present, record.ok, record.values) == expected
+    await client.disconnect()
+
+
+async def test_odd_numbers_are_unknown() -> None:
+    """Values that are not numbers, or out of range, read as unknown."""
+    client = Ap2xClient(HOST)
+    with connected_to(FakeAP20(FADER="FADER loud", MUTED="MUTED 7", MONITORLEVEL="MONITORLEVEL")):
+        assert await client.get_fader() is None
+        assert await client.get_muted() is None
+        assert await client.get_monitor_level() is None
+    await client.disconnect()

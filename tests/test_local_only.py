@@ -236,6 +236,8 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
         requirements=["phonehome==1.0"],
         dependencies=["cloud"],
         zeroconf=["_datasat._tcp.local."],
+        # Discovery is only allowed with Datasat's own MAC block, not for any device.
+        dhcp=[{"macaddress": "*"}],
     )
     (leaky / "manifest.json").write_text(json.dumps(manifest))
 
@@ -284,6 +286,7 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
         "requirement 'phonehome==1.0' is not allowed",
         "depends on 'cloud'",
         "declares discovery via 'zeroconf'",
+        "declares discovery via 'dhcp'",
         "imports requests, which is not on the allowlist",
         "imports pycurl, which is not on the allowlist",
         "imports homeassistant.helpers.aiohttp_client",

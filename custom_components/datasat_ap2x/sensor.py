@@ -12,6 +12,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import Ap2xConfigEntry, Ap2xRuntimeData
 from .entity import Ap2xEntity
 
+# Coordinator-based: no polling of their own, no limit on parallel updates.
+PARALLEL_UPDATES = 0
+
 BOARDS = ("H331", "H332", "H335")
 
 
@@ -49,7 +52,8 @@ class Ap2xTemperatureSensor(Ap2xEntity, SensorEntity):
         """Initialise the temperature sensor for one board."""
         super().__init__(runtime_data, entry, f"temp_{board.lower()}")
         self._index = index
-        self._attr_name = f"{board} temperature"
+        self._attr_translation_key = "board_temperature"
+        self._attr_translation_placeholders = {"board": board}
 
     @property
     def available(self) -> bool:
@@ -75,7 +79,9 @@ class Ap2xLastSeenSensor(Ap2xEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_name = "Last seen"
+    _attr_translation_key = "last_seen"
+    # Changes on every poll, so it would fill the history: off until switched on.
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the last-seen sensor."""
@@ -96,8 +102,7 @@ class Ap2xAddressSensor(Ap2xEntity, SensorEntity):
     """The address Home Assistant uses to reach the processor, as set in the config flow."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_icon = "mdi:ip-network"
-    _attr_name = "IP address"
+    _attr_translation_key = "ip_address"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the address sensor."""

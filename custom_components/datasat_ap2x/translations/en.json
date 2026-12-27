@@ -14,6 +14,40 @@
           "port": "TCP control port. 14500 unless it was changed on the unit.",
           "password": "Only needed when a password is set under System > Access Control on the unit. Use the NetCmd password: Home Assistant only needs operator commands, and the Setup password would give it setup-level access."
         }
+      },
+      "discovery_confirm": {
+        "title": "Datasat processor found",
+        "description": "A Datasat processor was found at {host}. Enter its NetCmd password if one is set, or leave the field empty.",
+        "data": {
+          "password": "NetCmd password (leave empty if none)"
+        },
+        "data_description": {
+          "password": "Only needed when a password is set under System > Access Control on the unit. Use the NetCmd password: Home Assistant only needs operator commands, and the Setup password would give it setup-level access."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Password for {title}",
+        "description": "The processor rejected the password Home Assistant uses. Enter the current NetCmd password.",
+        "data": {
+          "password": "NetCmd password"
+        },
+        "data_description": {
+          "password": "The NetCmd password set under System > Access Control on the unit."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure {title}",
+        "description": "Change the address, port or password Home Assistant uses for this processor. It must be the same unit.",
+        "data": {
+          "host": "IP address",
+          "port": "Port",
+          "password": "NetCmd password"
+        },
+        "data_description": {
+          "host": "IP address or host name of the processor.",
+          "port": "TCP control port. 14500 unless it was changed on the unit.",
+          "password": "Leave empty to keep the current password."
+        }
       }
     },
     "error": {
@@ -24,8 +58,13 @@
       "not_a_processor": "Something answers on this address, but not like a Datasat processor. Check the IP address and port."
     },
     "abort": {
-      "already_configured": "This processor is already configured."
-    }
+      "already_configured": "This processor is already configured.",
+      "already_in_progress": "This processor is already being set up.",
+      "reauth_successful": "The new password works. The processor is connected again.",
+      "reconfigure_successful": "The processor is reconfigured.",
+      "wrong_device": "A different processor answers on this address. Use the address of the processor that was set up here."
+    },
+    "flow_title": "{host}"
   },
   "options": {
     "step": {
@@ -71,7 +110,7 @@
   "issues": {
     "setup_password": {
       "title": "{title} uses the Setup password",
-      "description": "Home Assistant logs in to {title} with the Setup password, which gives setup-level access to the processor. The integration only needs operator commands. Set a NetCmd password under System > Access Control on the unit, then remove this processor in Home Assistant and add it again with that password."
+      "description": "Home Assistant logs in to {title} with the Setup password, which gives setup-level access to the processor. The integration only needs operator commands. Set a NetCmd password under System > Access Control on the unit, then choose Reconfigure for this processor in Home Assistant and enter that password."
     }
   },
   "exceptions": {
@@ -83,6 +122,72 @@
     },
     "invalid_name": {
       "message": "{error}"
+    },
+    "not_reachable": {
+      "message": "{title} does not answer. Check that it is switched on and connected."
+    },
+    "command_failed": {
+      "message": "{title} did not accept the command: {error}"
+    },
+    "invalid_power_switch": {
+      "message": "{entity_id} cannot be used as power switch. Pick a switch, input boolean or light in the integration options."
+    },
+    "invalid_auth": {
+      "message": "The processor at {host} rejected the password."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      },
+      "supply_fault": {
+        "name": "{board} supply fault"
+      },
+      "cpu_supply_fault": {
+        "name": "CPU supply fault"
+      },
+      "phantom_power": {
+        "name": "Phantom power"
+      }
+    },
+    "button": {
+      "macro": {
+        "name": "Macro {name}"
+      }
+    },
+    "number": {
+      "master_fader": {
+        "name": "Master fader"
+      },
+      "master_volume": {
+        "name": "Master volume"
+      },
+      "monitor_level": {
+        "name": "Monitor level"
+      }
+    },
+    "sensor": {
+      "board_temperature": {
+        "name": "{board} temperature"
+      },
+      "last_seen": {
+        "name": "Last seen"
+      },
+      "ip_address": {
+        "name": "IP address"
+      }
+    },
+    "switch": {
+      "mute": {
+        "name": "Mute"
+      },
+      "monitor_mute": {
+        "name": "Monitor mute"
+      },
+      "screensaver": {
+        "name": "Screensaver"
+      }
     }
   }
 }

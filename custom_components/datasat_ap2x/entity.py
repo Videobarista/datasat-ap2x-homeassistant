@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 import logging
 from typing import Any
 
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -61,12 +61,21 @@ class Ap2xEntity(CoordinatorEntity[Ap2xCoordinator]):
         """Entities other than the media player follow the connection state."""
         return super().available and self._awake
 
-    async def _async_send(self, action: Callable[[], Awaitable[Any]], description: str) -> None:
-        """Run one command and refresh, tolerating a processor that is switched off.
+    async def _async_send(
+        self,
+        action: Callable[[], Awaitable[Any]],
+        description: str,
+        *,
+        tolerate_offline: bool = False,
+    ) -> None:
+        """Run one command and refresh; tell the caller when it could not be done.
 
-        Pressing a button while the unit is off is normal in a projection booth,
-        so that is logged at debug level. A name that cannot be sent is the
-        caller's mistake and is shown to them. Anything else is a real fault.
+        A name the processor cannot take is the caller's mistake. A processor that
+        does not answer, or answers with an error, makes the action fail with a
+        message the caller sees. Neither is written to the log as an error: an
+        unreachable unit is normal in a projection booth, and Home Assistant shows
+        the message itself. tolerate_offline is for a step that follows switching
+        the mains power on, while the unit is still starting up.
         """
         host = self.coordinator.client.host
         try:
@@ -79,9 +88,19 @@ class Ap2xEntity(CoordinatorEntity[Ap2xCoordinator]):
             ) from err
         except Ap2xConnectionError as err:
             _LOGGER.debug("Could not %s: %s is not reachable (%s)", description, host, err)
-            return
+            if tolerate_offline:
+                return
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="not_reachable",
+                translation_placeholders={"title": self._entry.title},
+            ) from err
         except Ap2xError as err:
-            _LOGGER.error("Failed to %s on %s: %s", description, host, err)
-            return
+            _LOGGER.debug("Failed to %s on %s: %s", description, host, err)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"title": self._entry.title, "error": str(err)},
+            ) from err
 
         await self.coordinator.async_request_refresh()

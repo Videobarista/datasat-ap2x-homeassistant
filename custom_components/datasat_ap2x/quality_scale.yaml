@@ -2,7 +2,7 @@
 # https://developers.home-assistant.io/docs/core/integration-quality-scale/
 #
 # Custom integrations are not graded by Home Assistant; this file records how the
-# integration aligns with the Bronze tier. Higher tiers are not claimed.
+# integration aligns with the Bronze, Silver and Gold tiers. Platinum is not claimed.
 rules:
   # Bronze
   action-setup:
@@ -42,7 +42,106 @@ rules:
   test-before-setup:
     status: done
     comment: >-
-      A rejected password raises ConfigEntryError. An unreachable processor is
-      deliberately not a setup failure: these units are switched off at the rack
-      daily, so the entry loads and the entities report the processor as off.
+      A rejected password raises ConfigEntryAuthFailed. An unreachable processor
+      is deliberately not a setup failure: these units are switched off at the
+      rack daily, so the entry loads and its entities are unavailable.
   unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: >-
+      Commands the processor does not answer or refuses raise HomeAssistantError
+      with a translated message; invalid names and a disabled pulse action raise
+      ServiceValidationError.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: done
+    comment: README section "Options".
+  docs-installation-parameters:
+    status: done
+    comment: README section "Configuration".
+  entity-unavailable:
+    status: done
+    comment: >-
+      Entities are unavailable while the processor does not answer. Connection,
+      IP address and last seen stay available to show that state. The media
+      player reports a processor that does not answer as off, like a TV that is
+      switched off: these units are switched off at the rack daily, and the
+      unit is in fact off then.
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: >-
+      One info line when the processor stops answering and one when it is back;
+      never a warning or an error, as switching off at the rack is normal.
+  parallel-updates:
+    status: done
+    comment: >-
+      Platforms that send commands use PARALLEL_UPDATES = 1 (one TCP connection);
+      the read-only sensor platforms use 0, as they read coordinator data.
+  reauthentication-flow: done
+  test-coverage:
+    status: done
+    comment: Measured on every run; the Tests workflow fails below 95%.
+
+  # Gold
+  devices: done
+  diagnostics:
+    status: done
+    comment: Password, address, MAC address, serial number and the cinema location are left out.
+  discovery:
+    status: done
+    comment: >-
+      DHCP discovery on the MAC address block Datasat registered with the IEEE
+      (00:50:C2:B2:D). Works when Home Assistant shares the processor's network.
+  discovery-update-info:
+    status: done
+    comment: >-
+      A processor that is already set up and seen at a new IP address gets that
+      address (also through the registered_devices matcher).
+  docs-data-update:
+    status: done
+    comment: README section "How data is updated".
+  docs-examples:
+    status: done
+    comment: README section "Examples".
+  docs-known-limitations:
+    status: done
+    comment: README section "Known limitations".
+  docs-supported-devices:
+    status: done
+    comment: README section "Supported devices".
+  docs-supported-functions:
+    status: done
+    comment: README sections "Entities" and "Actions".
+  docs-troubleshooting:
+    status: done
+    comment: README section "Troubleshooting".
+  docs-use-cases:
+    status: done
+    comment: README section "Use cases".
+  dynamic-devices:
+    status: exempt
+    comment: One config entry is one processor; no devices are added later.
+  entity-category: done
+  entity-device-class:
+    status: done
+    comment: >-
+      Device classes where one fits (temperature, timestamp, connectivity,
+      problem, power, receiver). Fader, levels, mutes and macros have none.
+  entity-disabled-by-default:
+    status: done
+    comment: Last seen changes on every poll and starts disabled.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: done
+    comment: Address, port and password; the unit that answers must be the same processor.
+  repair-issues:
+    status: done
+    comment: A repair issue warns when Home Assistant logs in with the Setup password.
+  stale-devices:
+    status: exempt
+    comment: One config entry is one processor; removing the entry removes its device.

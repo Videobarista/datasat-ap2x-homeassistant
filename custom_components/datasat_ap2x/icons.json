@@ -1,0 +1,50 @@
+{
+  "entity": {
+    "button": {
+      "macro": {
+        "default": "mdi:play-box-outline"
+      }
+    },
+    "number": {
+      "master_fader": {
+        "default": "mdi:tune-vertical"
+      },
+      "master_volume": {
+        "default": "mdi:volume-high"
+      },
+      "monitor_level": {
+        "default": "mdi:speaker-message"
+      }
+    },
+    "sensor": {
+      "ip_address": {
+        "default": "mdi:ip-network"
+      }
+    },
+    "switch": {
+      "mute": {
+        "default": "mdi:volume-high",
+        "state": {
+          "on": "mdi:volume-off"
+        }
+      },
+      "monitor_mute": {
+        "default": "mdi:speaker",
+        "state": {
+          "on": "mdi:speaker-off"
+        }
+      },
+      "screensaver": {
+        "default": "mdi:monitor",
+        "state": {
+          "on": "mdi:monitor-off"
+        }
+      }
+    }
+  },
+  "services": {
+    "pulse": {
+      "service": "mdi:pulse"
+    }
+  }
+}

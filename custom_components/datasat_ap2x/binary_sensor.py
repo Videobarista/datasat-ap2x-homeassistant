@@ -11,6 +11,9 @@ from . import Ap2xConfigEntry, Ap2xRuntimeData
 from .api import VOLTS_BOARDS
 from .entity import Ap2xEntity
 
+# Coordinator-based: no polling of their own, no limit on parallel updates.
+PARALLEL_UPDATES = 0
+
 PHANTOM_INDEX = 4  # H336 values after vok: ref, +5V, +15V, -15V, 48V, vcpu
 VCPU_INDEX = 5
 
@@ -34,7 +37,7 @@ class Ap2xConnectivitySensor(Ap2xEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_name = "Connection"
+    _attr_translation_key = "connection"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the connectivity sensor."""
@@ -61,7 +64,8 @@ class Ap2xVoltsSensor(Ap2xEntity, BinarySensorEntity):
         """Initialise the supply sensor for one board."""
         super().__init__(runtime_data, entry, f"volts_{board.lower()}")
         self._board = board
-        self._attr_name = f"{board} supply fault"
+        self._attr_translation_key = "supply_fault"
+        self._attr_translation_placeholders = {"board": board}
 
     @property
     def _record(self):
@@ -94,7 +98,7 @@ class Ap2xCpuPowerSensor(Ap2xEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_name = "CPU supply fault"
+    _attr_translation_key = "cpu_supply_fault"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the CPU supply sensor."""
@@ -125,7 +129,7 @@ class Ap2xPhantomPowerSensor(Ap2xEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.POWER
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_name = "Phantom power"
+    _attr_translation_key = "phantom_power"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the phantom power sensor."""

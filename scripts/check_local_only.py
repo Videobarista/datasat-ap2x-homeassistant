@@ -77,6 +77,15 @@ SERVICE_CALL_FILES = {"media_player.py"}
 ALLOWED_SERVICE_DOMAINS = {"switch", "input_boolean", "light"}
 SERVICE_DOMAIN_CONSTANT = ("const.py", "POWER_SWITCH_DOMAINS")
 
+# Exception: DHCP discovery. Home Assistant's own DHCP watcher sees devices on
+# the local network; the integration sends nothing for it. It only declares
+# which devices are processors: the MAC address block Datasat registered with
+# the IEEE (00:50:C2:B2:D), and devices already set up with this integration,
+# so a processor that moves to a new IP address is followed. A discovered
+# processor is then reached like any other, by api.py at its address and port.
+# Exactly these matchers are allowed, and no other kind of discovery.
+ALLOWED_DISCOVERY = {"dhcp": [{"macaddress": "0050C2B2D*"}, {"registered_devices": True}]}
+
 # ---------------------------------------------------------------------------
 # Rules
 # ---------------------------------------------------------------------------
@@ -191,6 +200,8 @@ def check_manifest(integration: Path) -> list[str]:
     for dependency in sorted(dependencies - ALLOWED_DEPENDENCIES):
         problems.append(f"manifest.json: depends on {dependency!r}")
     for key in sorted(FORBIDDEN_MANIFEST_KEYS & set(manifest)):
+        if key in ALLOWED_DISCOVERY and manifest[key] == ALLOWED_DISCOVERY[key]:
+            continue
         problems.append(f"manifest.json: declares discovery via {key!r}")
     for requirement in manifest.get("requirements", []):
         name = re.split(r"[<>=!~\[; @]", requirement, maxsplit=1)[0].lower()
@@ -343,7 +354,8 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(f"  FAIL {problem}")
         return 1
-    print(f"  OK   manifest: {IOT_CLASS}, no dependencies, requirements or discovery")
+    print(f"  OK   manifest: {IOT_CLASS}, no dependencies or requirements")
+    print("  OK   discovery: only the allowed DHCP matchers (Datasat MAC block)")
     print("  OK   imports: only the standard library modules, voluptuous and Home Assistant")
     print("       modules on the allowlist")
     print("  OK   no listeners, webhooks, HTTP views, HTTP sessions or subprocesses")

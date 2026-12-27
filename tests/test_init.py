@@ -28,7 +28,7 @@ from homeassistant.components.media_player import (
     SERVICE_SELECT_SOURCE,
     SERVICE_VOLUME_SET,
 )
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     CONF_HOST,
@@ -42,7 +42,7 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 
@@ -132,6 +132,8 @@ async def test_setup_processor_off(
 
     player = hass.states.get(_entity_id(hass, Platform.MEDIA_PLAYER, "media_player"))
     assert player.state == STATE_OFF
+    mute = hass.states.get(_entity_id(hass, Platform.SWITCH, "mute"))
+    assert mute.state == STATE_UNAVAILABLE
     connection = hass.states.get(_entity_id(hass, Platform.BINARY_SENSOR, "connectivity"))
     assert connection.state == STATE_OFF
 
@@ -153,12 +155,14 @@ async def test_setup_rejected_password(
     mock_client: MagicMock,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """A processor that rejects the password is a configuration error."""
+    """A processor that rejects the password starts re-authentication."""
     mock_client.get_system_info.side_effect = Ap2xAuthError("SECERR")
 
     await _setup(hass, mock_config_entry)
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
     mock_client.disconnect.assert_awaited()
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
 async def test_setup_unexpected_identification_reply(
@@ -304,19 +308,23 @@ async def test_command_while_processor_off(
     hass: HomeAssistant,
     mock_client: MagicMock,
     mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A command sent while the unit is unreachable is dropped without an error."""
+    """A command the unit does not answer fails with a message, not a logged error."""
     await _setup(hass, mock_config_entry)
     player = _entity_id(hass, Platform.MEDIA_PLAYER, "media_player")
     mock_client.set_format.side_effect = Ap2xConnectionError("switched off")
 
-    await hass.services.async_call(
-        MEDIA_PLAYER_DOMAIN,
-        SERVICE_SELECT_SOURCE,
-        {ATTR_ENTITY_ID: player, ATTR_INPUT_SOURCE: "Nonsync"},
-        blocking=True,
-    )
+    with pytest.raises(HomeAssistantError) as caught:
+        await hass.services.async_call(
+            MEDIA_PLAYER_DOMAIN,
+            SERVICE_SELECT_SOURCE,
+            {ATTR_ENTITY_ID: player, ATTR_INPUT_SOURCE: "Nonsync"},
+            blocking=True,
+        )
+    assert caught.value.translation_key == "not_reachable"
     mock_client.set_format.assert_awaited_once_with("Nonsync")
+    assert not [record for record in caplog.records if record.levelname == "ERROR"]
 
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
     await hass.async_block_till_done()

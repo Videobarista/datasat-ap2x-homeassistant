@@ -9,7 +9,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import (
     config_validation as cv,
     entity_registry as er,
@@ -89,8 +89,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ap2xConfigEntry) -> bool
     """Set up one Datasat processor from a config entry.
 
     A processor that does not answer is not a setup failure: these units are
-    switched off at the rack every day, so the entities simply report it as off.
-    A processor that answers but rejects the password is a configuration error.
+    switched off at the rack every day, so the media player reports it as off.
+    A processor that answers but rejects the password starts re-authentication.
     """
     host = entry.data[CONF_HOST]
     client = Ap2xClient(host, entry.data[CONF_PORT], entry.data.get(CONF_PASSWORD) or None)
@@ -102,7 +102,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ap2xConfigEntry) -> bool
         system = await client.get_system_info()
     except Ap2xAuthError as err:
         await client.disconnect()
-        raise ConfigEntryError(f"The processor at {host} rejected the password") from err
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN,
+            translation_key="invalid_auth",
+            translation_placeholders={"host": host},
+        ) from err
     except Ap2xConnectionError as err:
         reachable = False
         _LOGGER.debug("No identification read from %s during setup: %s", host, err)

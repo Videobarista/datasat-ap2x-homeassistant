@@ -12,6 +12,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import Ap2xConfigEntry, Ap2xRuntimeData
 from .entity import Ap2xEntity
 
+# One TCP connection to the processor: send one command at a time.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -32,8 +35,7 @@ async def async_setup_entry(
 class Ap2xMuteSwitch(Ap2xEntity, SwitchEntity):
     """Master mute (@MUTED) as a switch, for one-button dashboard control."""
 
-    _attr_name = "Mute"
-    _attr_icon = "mdi:volume-off"
+    _attr_translation_key = "mute"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the master mute switch."""
@@ -58,8 +60,7 @@ class Ap2xMuteSwitch(Ap2xEntity, SwitchEntity):
 class Ap2xMonitorMuteSwitch(Ap2xEntity, SwitchEntity):
     """Monitor mute (@MONITORMUTE) as a switch."""
 
-    _attr_name = "Monitor mute"
-    _attr_icon = "mdi:speaker-off"
+    _attr_translation_key = "monitor_mute"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the monitor mute switch."""
@@ -86,8 +87,7 @@ class Ap2xMonitorMuteSwitch(Ap2xEntity, SwitchEntity):
 class Ap2xScreensaverSwitch(Ap2xEntity, SwitchEntity):
     """Front panel screensaver (@SCR). The unit cannot report its current state."""
 
-    _attr_name = "Screensaver"
-    _attr_icon = "mdi:monitor-off"
+    _attr_translation_key = "screensaver"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_assumed_state = True
 

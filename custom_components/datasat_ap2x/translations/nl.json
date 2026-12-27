@@ -14,6 +14,40 @@
           "port": "TCP-besturingspoort. 14500, tenzij die op het apparaat is gewijzigd.",
           "password": "Alleen nodig als er onder System > Access Control op het apparaat een wachtwoord is ingesteld. Gebruik het NetCmd-wachtwoord: Home Assistant heeft alleen operatorcommando's nodig, en het Setup-wachtwoord zou het instelrechten geven."
         }
+      },
+      "discovery_confirm": {
+        "title": "Datasat-processor gevonden",
+        "description": "Er is een Datasat-processor gevonden op {host}. Vul het NetCmd-wachtwoord in als er een is ingesteld, of laat het veld leeg.",
+        "data": {
+          "password": "NetCmd-wachtwoord (leeg laten als er geen is)"
+        },
+        "data_description": {
+          "password": "Alleen nodig als er onder System > Access Control op het apparaat een wachtwoord is ingesteld. Gebruik het NetCmd-wachtwoord: Home Assistant heeft alleen operatorcommando's nodig, en het Setup-wachtwoord zou het instelrechten geven."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Wachtwoord voor {title}",
+        "description": "De processor weigerde het wachtwoord dat Home Assistant gebruikt. Vul het huidige NetCmd-wachtwoord in.",
+        "data": {
+          "password": "NetCmd-wachtwoord"
+        },
+        "data_description": {
+          "password": "Het NetCmd-wachtwoord dat onder System > Access Control op het apparaat is ingesteld."
+        }
+      },
+      "reconfigure": {
+        "title": "{title} opnieuw configureren",
+        "description": "Wijzig het adres, de poort of het wachtwoord dat Home Assistant voor deze processor gebruikt. Het moet hetzelfde apparaat zijn.",
+        "data": {
+          "host": "IP-adres",
+          "port": "Poort",
+          "password": "NetCmd-wachtwoord"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de processor.",
+          "port": "TCP-besturingspoort. 14500, tenzij die op het apparaat is gewijzigd.",
+          "password": "Laat leeg om het huidige wachtwoord te houden."
+        }
       }
     },
     "error": {
@@ -24,8 +58,13 @@
       "not_a_processor": "Er antwoordt iets op dit adres, maar niet zoals een Datasat-processor. Controleer het IP-adres en de poort."
     },
     "abort": {
-      "already_configured": "Deze processor is al geconfigureerd."
-    }
+      "already_configured": "Deze processor is al geconfigureerd.",
+      "already_in_progress": "Deze processor wordt al ingesteld.",
+      "reauth_successful": "Het nieuwe wachtwoord werkt. De processor is weer verbonden.",
+      "reconfigure_successful": "De processor is opnieuw geconfigureerd.",
+      "wrong_device": "Op dit adres antwoordt een andere processor. Gebruik het adres van de processor die hier is ingesteld."
+    },
+    "flow_title": "{host}"
   },
   "options": {
     "step": {
@@ -71,7 +110,7 @@
   "issues": {
     "setup_password": {
       "title": "{title} gebruikt het Setup-wachtwoord",
-      "description": "Home Assistant logt bij {title} in met het Setup-wachtwoord, wat instelrechten op de processor geeft. De integratie heeft alleen operatorcommando's nodig. Stel onder System > Access Control op het apparaat een NetCmd-wachtwoord in, verwijder deze processor in Home Assistant en voeg hem opnieuw toe met dat wachtwoord."
+      "description": "Home Assistant logt bij {title} in met het Setup-wachtwoord, wat instelrechten op de processor geeft. De integratie heeft alleen operatorcommando's nodig. Stel onder System > Access Control op het apparaat een NetCmd-wachtwoord in, kies daarna bij deze processor in Home Assistant voor Opnieuw configureren en vul dat wachtwoord in."
     }
   },
   "exceptions": {
@@ -83,6 +122,72 @@
     },
     "invalid_name": {
       "message": "{error}"
+    },
+    "not_reachable": {
+      "message": "{title} antwoordt niet. Controleer of hij aan staat en verbonden is."
+    },
+    "command_failed": {
+      "message": "{title} accepteerde het commando niet: {error}"
+    },
+    "invalid_power_switch": {
+      "message": "{entity_id} kan niet als voedingsschakelaar worden gebruikt. Kies een schakelaar, input boolean of lamp in de opties van de integratie."
+    },
+    "invalid_auth": {
+      "message": "De processor op {host} weigerde het wachtwoord."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Verbinding"
+      },
+      "supply_fault": {
+        "name": "{board} voedingsfout"
+      },
+      "cpu_supply_fault": {
+        "name": "CPU-voedingsfout"
+      },
+      "phantom_power": {
+        "name": "Fantoomvoeding"
+      }
+    },
+    "button": {
+      "macro": {
+        "name": "Macro {name}"
+      }
+    },
+    "number": {
+      "master_fader": {
+        "name": "Masterfader"
+      },
+      "master_volume": {
+        "name": "Mastervolume"
+      },
+      "monitor_level": {
+        "name": "Monitorniveau"
+      }
+    },
+    "sensor": {
+      "board_temperature": {
+        "name": "{board}-temperatuur"
+      },
+      "last_seen": {
+        "name": "Laatst gezien"
+      },
+      "ip_address": {
+        "name": "IP-adres"
+      }
+    },
+    "switch": {
+      "mute": {
+        "name": "Dempen"
+      },
+      "monitor_mute": {
+        "name": "Monitor dempen"
+      },
+      "screensaver": {
+        "name": "Schermbeveiliging"
+      }
     }
   }
 }

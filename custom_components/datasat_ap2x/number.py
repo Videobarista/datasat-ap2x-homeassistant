@@ -11,6 +11,9 @@ from . import Ap2xConfigEntry, Ap2xRuntimeData
 from .api import VOLUME_MAX
 from .entity import Ap2xEntity
 
+# One TCP connection to the processor: send one command at a time.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -31,12 +34,11 @@ async def async_setup_entry(
 class Ap2xFaderNumber(Ap2xEntity, NumberEntity):
     """Master fader in the 0.0-10.0 scale shown on the front panel."""
 
-    _attr_name = "Master fader"
+    _attr_translation_key = "master_fader"
     _attr_native_min_value = 0.0
     _attr_native_max_value = 10.0
     _attr_native_step = 0.1
     _attr_mode = NumberMode.SLIDER
-    _attr_icon = "mdi:tune-vertical"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the fader entity."""
@@ -57,13 +59,12 @@ class Ap2xFaderNumber(Ap2xEntity, NumberEntity):
 class Ap2xVolumeNumber(Ap2xEntity, NumberEntity):
     """Master volume in dB, the same control as the fader in different units."""
 
-    _attr_name = "Master volume"
+    _attr_translation_key = "master_volume"
     _attr_native_unit_of_measurement = UnitOfSoundPressure.DECIBEL
     _attr_native_min_value = -(VOLUME_MAX / 10)
     _attr_native_max_value = 0.0
     _attr_native_step = 0.1
     _attr_mode = NumberMode.BOX
-    _attr_icon = "mdi:volume-high"
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the dB volume entity."""
@@ -86,12 +87,11 @@ class Ap2xVolumeNumber(Ap2xEntity, NumberEntity):
 class Ap2xMonitorLevelNumber(Ap2xEntity, NumberEntity):
     """Booth monitor level (@MONITORLEVEL), 0-100."""
 
-    _attr_name = "Monitor level"
+    _attr_translation_key = "monitor_level"
     _attr_native_min_value = 0
     _attr_native_max_value = 100
     _attr_native_step = 1
     _attr_mode = NumberMode.SLIDER
-    _attr_icon = "mdi:speaker-message"
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:

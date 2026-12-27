@@ -12,6 +12,9 @@ from .api import parse_name_list
 from .const import CONF_MACROS
 from .entity import Ap2xEntity
 
+# One TCP connection to the processor: send one command at a time.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -41,7 +44,7 @@ async def async_setup_entry(
 class Ap2xMacroButton(Ap2xEntity, ButtonEntity):
     """Run one macro defined on the processor (@RUNMACRO)."""
 
-    _attr_icon = "mdi:play-box-outline"
+    _attr_translation_key = "macro"
 
     def __init__(
         self,
@@ -52,7 +55,7 @@ class Ap2xMacroButton(Ap2xEntity, ButtonEntity):
         """Initialise a button for one macro name."""
         super().__init__(runtime_data, entry, f"macro_{slugify(macro)}")
         self._macro = macro
-        self._attr_name = f"Macro {macro}"
+        self._attr_translation_placeholders = {"name": macro}
 
     async def async_press(self) -> None:
         """Execute the macro on the processor."""

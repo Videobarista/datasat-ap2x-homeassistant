@@ -9,12 +9,38 @@
 [![Local only](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml)
 [![IoT class](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FVideobarista%2Fdatasat-ap2x-homeassistant%2Fmain%2Fcustom_components%2Fdatasat_ap2x%2Fmanifest.json&query=%24.iot_class&label=IoT%20class&color=41BDF5)](#local-only)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Quality scale: Bronze (aligned)](https://img.shields.io/badge/quality%20scale-bronze%20(aligned)-cd7f32.svg)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+[![Gold quality scale aligned](https://img.shields.io/badge/Gold-quality%20scale%20aligned-d4af37.svg)](#quality-scale)
 
 [![Open your Home Assistant instance and open this repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=datasat-ap2x-homeassistant&category=integration)
 
 Custom integration for the Datasat AP20 and AP25 cinema audio processors, using
-the TN-H413 rev D remote command API over TCP (port 14500).
+the TN-H413 rev D remote command API over TCP (port 14500). Fader, mute, format
+and power on your dashboard and in automations, next to the projector and the
+cinema server.
+
+## Supported devices
+
+| Device | Status |
+| --- | --- |
+| Datasat AP20 | Tested |
+| Datasat AP25 | Tested |
+| Datasat RS20i | Untested. Shares the firmware family and the protocol, so it may work. |
+
+Which optional commands a unit accepts depends on its firmware; see
+[Undocumented commands](#undocumented-commands).
+
+## Use cases
+
+- **Showtime from one button**: an automation selects the cinema format, sets
+  the fader to 7.0 and unmutes when the server starts the show.
+- **Interval and lights**: mute the main outputs and fire a GPIO pulse for the
+  house lights when the intermission starts.
+- **End of the day**: put the processor in standby, then switch the rack off
+  with a smart plug.
+- **Keep an eye on the rack**: get a notification when a supply rail or a board
+  temperature is out of range, or when the processor stops answering.
+- **One dashboard per screen**: the processor next to the projector, the server
+  and the lights.
 
 ## Entities
 
@@ -29,24 +55,17 @@ the TN-H413 rev D remote command API over TCP (port 14500).
 | `switch` — Screensaver | Front panel screensaver, if the unit accepts `@SCR` |
 | `button` — Macro … | One button per macro (`@RUNMACRO`) |
 | `sensor` — H331/H332/H335 temperature | Board temperatures (`@HEALTH TEMPERATURE`) |
-| `sensor` — Last seen | When the processor last answered |
+| `sensor` — Last seen | When the processor last answered (disabled by default) |
 | `sensor` — IP address | The address Home Assistant uses to reach the processor |
 | `binary_sensor` — Connection | On while the processor responds |
 | `binary_sensor` — H331…H338 supply fault | Per-board supply rails (`@HEALTH …VOLTS`) |
 | `binary_sensor` — CPU supply fault | The H336 `vcpu` flag |
 | `binary_sensor` — Phantom power | The H336 48 V rail |
 
-The device page also shows the processor's MAC address, firmware version and
-serial number under *Device info*.
-
-Other properties: optional NetCmd/Setup password (`@AUTH` on connect), a single
-persistent TCP connection with automatic reconnect, and polling so Home
-Assistant follows changes made on the front panel or by other controllers.
-Temperatures and supply voltages are read about once a minute; everything else
-every poll cycle.
-
-Audio metering is not available: the remote command API exposes settings and
-health data only, with no level or metering command.
+Entity names follow the language of Home Assistant (English and Dutch are
+included). *Last seen* changes on every poll, so it starts disabled; enable it
+on its entity page if you want it. The device page also shows the processor's
+MAC address, firmware version and serial number under *Device info*.
 
 ## Undocumented commands
 
@@ -98,7 +117,7 @@ GPIO outputs can switch real hardware, so the action is guarded twice:
   rights get an "Unauthorized" error, also from a dashboard button.
 
 The action only has an effect on units whose firmware accepts the `@PULSE`
-command. A pulse sent while the processor is switched off is dropped.
+command. A pulse sent while the processor does not answer fails with a message.
 
 All other control uses the standard media player, number, switch and button
 actions of Home Assistant.
@@ -113,27 +132,58 @@ Use the badge above, or add
 `https://github.com/Videobarista/datasat-ap2x-homeassistant` as a custom
 repository in HACS with category *Integration*. Alternatively, copy
 `custom_components/datasat_ap2x` into your Home Assistant `custom_components`
-folder.
+folder. Restart Home Assistant.
 
-Restart Home Assistant, then add it via *Settings → Devices & services → Add
-integration → Datasat AP20/AP25*. Enter the IP address and, if the unit has one
-configured, the NetCmd or Setup password.
+### Discovery
+
+Home Assistant finds Datasat processors on its own network by their MAC address
+(the block `00:50:C2:B2:D` that Datasat registered with the IEEE). A found
+processor appears under *Settings → Devices & services* as *Discovered*; choose
+*Add* and enter the password, if one is set. A processor in another subnet or
+VLAN than Home Assistant is not found: add it by hand. When a processor that is
+already set up shows up at a new IP address, Home Assistant updates the address
+by itself.
 
 ## Configuration
 
-Formats and macros are read from the processor when its firmware supports
-listing them. If those lists stay empty, fill in the fallbacks in the
-integration's *Configure* dialog, exactly as programmed on the unit:
+Add a processor by hand via *Settings → Devices & services → Add integration →
+Datasat AP20/AP25*:
+
+| Field | Description |
+| --- | --- |
+| IP address | IP address or host name of the processor. Give it a fixed address (DHCP reservation). |
+| Port | TCP control port, 14500 unless it was changed on the unit. |
+| NetCmd password | Only when a password is set under *System > Access Control* on the unit. Use the NetCmd password: the integration only needs operator commands. Leave empty if none. |
+
+Home Assistant connects once to check the details and reads the processor's
+identification. The same unit is never added twice.
+
+To change the address, port or password later, open the processor under
+*Settings → Devices & services* and choose **Reconfigure**. When the password
+on the unit changes, Home Assistant asks for the new one by itself
+(re-authentication).
+
+## Options
+
+Under **Configure** on the processor's integration entry:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| Formats, fallback | empty | Comma-separated format names, exactly as on the unit. Only used when the unit cannot list its formats itself. |
+| Macros, fallback | empty | Comma-separated macro names; each gets a button. Only used when the unit cannot list its macros itself. |
+| External power switch | none | A `switch`, `input_boolean` or `light` that feeds the processor, such as a smart plug or relay. |
+| Macro after powering on | none | Runs after the processor is switched on, for example to set a default format and fader level. |
+| Macro before powering off | none | Runs before the processor is switched off, for example to mute the outputs first. |
+| Allow the GPIO pulse action | off | Lets administrators and automations use `datasat_ap2x.pulse`. |
+| Poll interval | 10 s | How often the state is read, 2 to 300 seconds. |
+
+Names must be printable ASCII without `@`, up to 64 characters; the dialog
+refuses anything else. For example:
 
 ```
 Formats:  Digital Cinema, HDMI 1, HDMI 2, Non-Sync
 Macros:   Showtime, Interval, Clean-up
 ```
-
-Also configurable there: an external power switch entity, macros to run around
-power on/off, the GPIO pulse action (off by default) and the poll interval
-(default 10 s). Names must be printable ASCII without `@`, up to 64 characters;
-the dialog refuses anything else.
 
 ## About power control
 
@@ -147,17 +197,114 @@ available, in this order:
    the amplifiers first, then the processor.
 3. **Power macros**, if a technician programmed them on the unit.
 
-All three can be combined. Without any of them the power buttons stay hidden and
-the media player reports *off* whenever the processor does not answer on port
-14500, with *Last seen* keeping the timestamp of the last successful poll.
+All three can be combined. Without any of them the power buttons stay hidden.
+A processor that does not answer on port 14500 is shown as *off* by the media
+player, so a dashboard stays calm when the rack is switched off at night. The
+controls and sensors that need an answer from the unit (fader, mutes, macros,
+temperatures) are unavailable until it answers again. *Connection* and *Last
+seen* show what happened.
+
+## How data is updated
+
+The integration keeps one TCP connection open to the processor and polls it
+every 10 seconds by default (see *Poll interval*): power, fader, mute, format,
+monitor level and monitor mute. Temperatures and supply voltages change slowly
+and are read about once a minute. Changes made on the front panel or by another
+controller show up in Home Assistant at the next poll. After a command, the
+state is read again straight away. A dropped connection is reopened at the next
+poll.
+
+## Examples
+
+Showtime: select the cinema format, set the fader and unmute when the show
+starts.
+
+```yaml
+automation:
+  - alias: "Screen 3: showtime"
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.screen_3_show
+        to: "on"
+    actions:
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.datasat_ap20_ap25
+        data:
+          source: "Digital Cinema"
+      - action: number.set_value
+        target:
+          entity_id: number.datasat_ap20_ap25_master_fader
+        data:
+          value: 7.0
+      - action: media_player.volume_mute
+        target:
+          entity_id: media_player.datasat_ap20_ap25
+        data:
+          is_volume_muted: false
+```
+
+Warn when a supply rail goes out of range:
+
+```yaml
+automation:
+  - alias: "Screen 3: processor supply fault"
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.datasat_ap20_ap25_h331_supply_fault
+          - binary_sensor.datasat_ap20_ap25_cpu_supply_fault
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          message: "The Datasat processor in screen 3 reports a supply fault."
+```
+
+Entity ids depend on the name of your processor; check them under
+*Settings → Devices & services*.
+
+## Known limitations
+
+- **No audio metering.** The remote command API exposes settings and health
+  data only, with no level or metering command.
+- **No push updates.** The processor does not report changes by itself, so a
+  change on the front panel shows up at the next poll.
+- **Formats and macros are read at setup.** After a technician adds or renames
+  formats or macros on the unit, reload the integration to see them.
+- **Screensaver state is assumed.** The unit cannot report whether the
+  screensaver is showing; the switch shows the last state Home Assistant set.
+- **Waking from standby takes about 15 seconds**, and a processor switched on at
+  the mains takes longer. Commands in that time fail with a message.
+- **Discovery only works on Home Assistant's own network.** A processor in
+  another subnet or VLAN must be added by hand.
+- **Unencrypted protocol.** The password and every command travel in plain text;
+  see [Network hardening](#network-hardening).
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| *Cannot reach the processor* when adding it | Is the unit switched on, is the IP address right, and is TCP 14500 open from Home Assistant? Try `nc -vz <processor-ip> 14500` from a computer on the same network. |
+| *The processor rejected the password* | Use the NetCmd password from *System > Access Control* on the unit. Leave the field empty if no password is set. |
+| *Something answers, but not like a Datasat processor* | Another device has this address, or the port is not 14500. |
+| The media player is off and the controls are unavailable | The processor does not answer: switched off at the rack, a network problem, or another address. *Connection* is off and *Last seen* shows the last answer. The log has one info line for when it stopped answering. |
+| No format list or no macro buttons | The firmware cannot list them. Fill in the fallbacks under *Options*. |
+| A command fails with *did not accept the command* | The unit refused it, for example a macro that was renamed on the unit. Reload the integration to read the names again. |
+| A repair issue about the Setup password | Set a NetCmd password on the unit, then use **Reconfigure** to enter it. |
+| The processor is not discovered | It is in another subnet or VLAN than Home Assistant. Add it by hand. |
+
+For a bug report, attach the **diagnostics** download from the processor's
+device page (password, address, MAC address, serial number and site names are
+left out) and, if you can, a debug log (see below).
 
 ## Logging
 
-A processor that is switched off is normal operation, not a fault: it is logged
-at debug level and the entities simply report *off*. Commands sent while the
-unit is unreachable are dropped and logged at debug level too. Problems with a
-unit that *is* answering — a macro that does not exist, an unexpected response,
-a refused password — are logged as a warning or error once, not on every poll.
+A processor that is switched off is normal operation, not a fault: the log gets
+one info line when it stops answering and one when it is back, never a warning
+or an error. A command that cannot be done fails with a message in Home Assistant
+instead of an error in the log. Problems with a unit that *is* answering, such
+as an unexpected response, are logged as a warning once, not on every poll.
 
 The debug log shows every command and reply, except the password and the
 replies that identify the unit (MAC address, serial number, site names).
@@ -196,19 +343,26 @@ The integration only talks to your processor, never to the internet or any
 other service. Two automated checks back the **Local only** badge:
 
 - [`scripts/check_local_only.py`](scripts/check_local_only.py) reads the code
-  without running it. It fails on cloud or discovery settings in the manifest,
-  on any library outside a short allowlist, on listening sockets, HTTP sessions,
-  subprocesses and hard-coded addresses, and on any connection other than the
-  one TCP connection to the host and port you configured.
+  without running it. It fails on cloud settings in the manifest, on any
+  discovery other than the DHCP matchers below, on any library outside a short
+  allowlist, on listening sockets, HTTP sessions, subprocesses and hard-coded
+  addresses, and on any connection other than the one TCP connection to the host
+  and port you configured.
 - [`tests/test_local_only.py`](tests/test_local_only.py) runs the real client
   against a simulated processor and records every connection during the config
   flow, setup, polling and commands. All of them must go to the configured host
   and port.
 
-One deliberate exception: if you set the optional **power switch**, the
-integration switches that entity through a Home Assistant action. That stays
-inside Home Assistant. The static check makes sure it can only be a `switch`,
-`input_boolean` or `light`, and the test checks that nothing else is called.
+Two deliberate exceptions, both inside Home Assistant:
+
+- If you set the optional **power switch**, the integration switches that entity
+  through a Home Assistant action. The static check makes sure it can only be a
+  `switch`, `input_boolean` or `light`, and the test checks that nothing else is
+  called.
+- **DHCP discovery** is done by Home Assistant itself, which watches the local
+  network. The integration only tells it what a Datasat processor looks like:
+  the MAC address block Datasat registered with the IEEE. The check allows
+  exactly those matchers.
 
 The **IoT class** badge is read live from the manifest: `local_polling` means
 Home Assistant asks the processor for its state over your own network.
@@ -255,15 +409,22 @@ Home Assistant, you can clear it under **System > Access Control** on the unit.
 
 ## Quality scale
 
-This integration is aligned with the **Bronze** tier of the
-[Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/).
-Home Assistant only grades integrations that ship with Home Assistant itself, so this is a
-self-assessment, not an official rating. The status per rule is recorded in
-[`quality_scale.yaml`](custom_components/datasat_ap2x/quality_scale.yaml).
+This integration is aligned with the **Gold** tier of the
+[Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/),
+including all Bronze and Silver rules. Home Assistant only grades integrations
+that ship with Home Assistant itself, so this is a self-assessment, not an
+official rating. The status per rule, with the reason for every exemption, is
+recorded in [`quality_scale.yaml`](custom_components/datasat_ap2x/quality_scale.yaml).
+The tests cover more than 95% of the code; the Tests workflow fails below that.
 
-One choice is deliberate: a processor that does not answer during setup is not treated as
-a setup failure, because these units are switched off at the rack every day. The entry
-loads and the entities report the processor as off. A rejected password does fail setup.
+Two rules are exempt: *dynamic devices* and *stale devices*, because one entry
+is always one processor.
+
+One choice is deliberate: a processor that does not answer during setup is not
+treated as a setup failure, because these units are switched off at the rack
+every day. The entry loads, the media player shows the processor as off, and the
+other controls are unavailable until it answers. A rejected password starts
+re-authentication.
 
 ## License
 
