@@ -1,6 +1,9 @@
 {
   "domain": "datasat_ap2x",
   "name": "Datasat AP20/AP25",
+  "categories": [
+    "media_entertainment.speakers_audio"
+  ],
   "codeowners": [
     "@Videobarista"
   ],
@@ -18,5 +21,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Videobarista/datasat-ap2x-homeassistant/issues",
   "requirements": [],
-  "version": "1.8.4"
+  "version": "1.8.5"
 }
