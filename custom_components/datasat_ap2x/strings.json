@@ -19,10 +19,10 @@
         "title": "Datasat processor found",
         "description": "A Datasat processor was found at {host}. Enter its NetCmd password if one is set, or leave the field empty.",
         "data": {
-          "password": "NetCmd password (leave empty if none)"
+          "password": "[%key:component::datasat_ap2x::config::step::user::data::password%]"
         },
         "data_description": {
-          "password": "Only needed when a password is set under System > Access Control on the unit. Use the NetCmd password: Home Assistant only needs operator commands, and the Setup password would give it setup-level access."
+          "password": "[%key:component::datasat_ap2x::config::step::user::data_description::password%]"
         }
       },
       "reauth_confirm": {
@@ -39,13 +39,13 @@
         "title": "Reconfigure {title}",
         "description": "Change the address, port or password Home Assistant uses for this processor. It must be the same unit.",
         "data": {
-          "host": "IP address",
-          "port": "Port",
-          "password": "NetCmd password"
+          "host": "[%key:component::datasat_ap2x::config::step::user::data::host%]",
+          "port": "[%key:component::datasat_ap2x::config::step::user::data::port%]",
+          "password": "[%key:component::datasat_ap2x::config::step::reauth_confirm::data::password%]"
         },
         "data_description": {
           "host": "IP address or host name of the processor.",
-          "port": "TCP control port. 14500 unless it was changed on the unit.",
+          "port": "[%key:component::datasat_ap2x::config::step::user::data_description::port%]",
           "password": "Leave empty to keep the current password."
         }
       }

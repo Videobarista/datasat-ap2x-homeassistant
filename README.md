@@ -1,6 +1,7 @@
 # Datasat AP20/AP25 — Home Assistant integration
 
-<!-- ha-marketplace:exclude-start -->
+⭐ **Using or liking this integration? Give it a star on [GitHub](https://github.com/Videobarista/datasat-ap2x-homeassistant)**, it helps others find it.
+
 [![Ruff](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/ruff.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/ruff.yml)
 [![hassfest](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hassfest.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hassfest.yml)
 [![HACS](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hacs.yml)
@@ -13,8 +14,9 @@
 [![Local only](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml)
 [![IoT class](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FVideobarista%2Fdatasat-ap2x-homeassistant%2Fmain%2Fcustom_components%2Fdatasat_ap2x%2Fmanifest.json&query=%24.iot_class&label=IoT%20class&color=41BDF5)](#local-only)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Gold quality scale aligned](https://img.shields.io/badge/Gold-quality%20scale%20aligned-d4af37.svg)](#quality-scale)
+[![Quality scale: Gold (aligned)](https://img.shields.io/badge/quality%20scale-Gold%20%28aligned%29-d4af37.svg)](#quality-scale)
 
+<!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open this repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=datasat-ap2x-homeassistant&category=integration)
 <!-- ha-marketplace:exclude-end -->
 
@@ -22,10 +24,6 @@ Custom integration for the Datasat AP20 and AP25 cinema audio processors, using
 the TN-H413 rev D remote command API over TCP (port 14500). Fader, mute, format
 and power on your dashboard and in automations, next to the projector and the
 cinema server.
-
-⭐ **Using this integration?** Please give it a
-[star on GitHub](https://github.com/Videobarista/datasat-ap2x-homeassistant).
-It costs one click, and it is the only way I can tell that anyone uses it.
 
 ## Supported devices
 
