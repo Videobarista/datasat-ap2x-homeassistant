@@ -46,6 +46,11 @@ class Ap2xMuteSwitch(Ap2xEntity, SwitchEntity):
         """Return True while the main outputs are muted."""
         return self.coordinator.data.muted
 
+    @property
+    def available(self) -> bool:
+        """Offer the switch only while the processor reports the mute state."""
+        return super().available and self.is_on is not None
+
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Mute the main outputs."""
         await self._async_send(lambda: self.coordinator.client.set_muted(True), "mute the outputs")
@@ -71,6 +76,11 @@ class Ap2xMonitorMuteSwitch(Ap2xEntity, SwitchEntity):
         """Return True while the monitor output is muted."""
         return self.coordinator.data.monitor_muted
 
+    @property
+    def available(self) -> bool:
+        """Offer the switch only while the processor reports the monitor mute state."""
+        return super().available and self.is_on is not None
+
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Mute the monitor output."""
         await self._async_send(
@@ -85,7 +95,11 @@ class Ap2xMonitorMuteSwitch(Ap2xEntity, SwitchEntity):
 
 
 class Ap2xScreensaverSwitch(Ap2xEntity, SwitchEntity):
-    """Front panel screensaver (@SCR). The unit cannot report its current state."""
+    """Front panel screensaver (@SCR). The unit cannot report its current state.
+
+    The state stays unknown until Home Assistant has set it, instead of
+    pretending the screensaver is off.
+    """
 
     _attr_translation_key = "screensaver"
     _attr_entity_category = EntityCategory.CONFIG
@@ -94,11 +108,11 @@ class Ap2xScreensaverSwitch(Ap2xEntity, SwitchEntity):
     def __init__(self, runtime_data: Ap2xRuntimeData, entry: Ap2xConfigEntry) -> None:
         """Initialise the screensaver switch."""
         super().__init__(runtime_data, entry, "screensaver")
-        self._showing = False
+        self._showing: bool | None = None
 
     @property
-    def is_on(self) -> bool:
-        """Return the last state this integration set."""
+    def is_on(self) -> bool | None:
+        """Return the last state this integration set, or None before that."""
         return self._showing
 
     async def async_turn_on(self, **kwargs: Any) -> None:

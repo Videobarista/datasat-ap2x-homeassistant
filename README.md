@@ -1,11 +1,13 @@
 # Datasat AP20/AP25 — Home Assistant integration
 
+<!-- ha-marketplace:exclude-start -->
 [![Ruff](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/ruff.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/ruff.yml)
 [![hassfest](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hassfest.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hassfest.yml)
 [![HACS](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/hacs.yml)
 [![CodeQL](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/codeql.yml)
 [![Tests](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/Videobarista/datasat-ap2x-homeassistant?display_name=tag)](https://github.com/Videobarista/datasat-ap2x-homeassistant/releases)
+[![GitHub stars](https://img.shields.io/github/stars/Videobarista/datasat-ap2x-homeassistant?style=flat&logo=github)](https://github.com/Videobarista/datasat-ap2x-homeassistant/stargazers)
 
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Local only](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml)
@@ -14,11 +16,16 @@
 [![Gold quality scale aligned](https://img.shields.io/badge/Gold-quality%20scale%20aligned-d4af37.svg)](#quality-scale)
 
 [![Open your Home Assistant instance and open this repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=datasat-ap2x-homeassistant&category=integration)
+<!-- ha-marketplace:exclude-end -->
 
 Custom integration for the Datasat AP20 and AP25 cinema audio processors, using
 the TN-H413 rev D remote command API over TCP (port 14500). Fader, mute, format
 and power on your dashboard and in automations, next to the projector and the
 cinema server.
+
+⭐ **Using this integration?** Please give it a
+[star on GitHub](https://github.com/Videobarista/datasat-ap2x-homeassistant).
+It costs one click, and it is the only way I can tell that anyone uses it.
 
 ## Supported devices
 
@@ -126,17 +133,19 @@ actions of Home Assistant.
 
 ## Requirements
 
-Home Assistant 2025.10 or newer.
+Home Assistant 2026.9 or newer.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-Use the badge above, or add
+Use the *Open in HACS* badge at the top, or add
 `https://github.com/Videobarista/datasat-ap2x-homeassistant` as a custom
 repository in HACS with category *Integration*. Alternatively, copy
 `custom_components/datasat_ap2x` into your Home Assistant `custom_components`
 folder. Restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
-### Discovery
+## Discovery
 
 Home Assistant finds Datasat processors on its own network by their MAC address
 (the block `00:50:C2:B2:D` that Datasat registered with the IEEE). A found
@@ -205,6 +214,11 @@ player, so a dashboard stays calm when the rack is switched off at night. The
 controls and sensors that need an answer from the unit (fader, mutes, macros,
 temperatures) are unavailable until it answers again. *Connection* and *Last
 seen* show what happened.
+
+The same goes for a single value that the unit does not report while it is on:
+the slider or switch for it is unavailable, and the media player hides its
+volume or mute control, until the unit reports it. Nothing is ever sent from a
+value that was not read from the processor.
 
 ## How data is updated
 
@@ -275,7 +289,8 @@ Entity ids depend on the name of your processor; check them under
 - **Formats and macros are read at setup.** After a technician adds or renames
   formats or macros on the unit, reload the integration to see them.
 - **Screensaver state is assumed.** The unit cannot report whether the
-  screensaver is showing; the switch shows the last state Home Assistant set.
+  screensaver is showing. The switch is *unknown* until Home Assistant sets it,
+  then shows the last state Home Assistant set.
 - **Waking from standby takes about 15 seconds**, and a processor switched on at
   the mains takes longer. Commands in that time fail with a message.
 - **Discovery only works on Home Assistant's own network.** A processor in
@@ -332,7 +347,15 @@ directions:
   connection, so the next poll starts clean instead of reading shifted values.
   Out-of-range and non-numeric values are treated as unknown.
 - **Volume steps are taken from the fader as it is now**, read just before the
-  step, so a level changed on the front panel never makes the volume jump.
+  step, so a level changed on the front panel never makes the volume jump. If
+  the unit does not report its fader, the step is refused with a message and
+  nothing is sent.
+- **No guessed values.** Every command is built from what the processor itself
+  reported and what you entered. A value the unit did not report is shown as
+  *unknown*, and its control is unavailable until the unit reports it.
+- **Admin-only GPIO action.** `datasat_ap2x.pulse` can switch real hardware, so
+  only administrators and automations may call it, and only after it is
+  switched on in the options.
 - **Least privilege.** Use the NetCmd password: the integration only needs
   operator commands. If Home Assistant logs in with the Setup password, a repair
   issue says so.
@@ -346,6 +369,7 @@ other service. Two automated checks back the **Local only** badge:
 
 - [`scripts/check_local_only.py`](scripts/check_local_only.py) reads the code
   without running it. It fails on cloud settings in the manifest, on any
+  connectivity other than *Local network*, on any
   discovery other than the DHCP matchers below, on any library outside a short
   allowlist, on listening sockets, HTTP sessions, subprocesses and hard-coded
   addresses, and on any connection other than the one TCP connection to the host
@@ -367,7 +391,9 @@ Two deliberate exceptions, both inside Home Assistant:
   exactly those matchers.
 
 The **IoT class** badge is read live from the manifest: `local_polling` means
-Home Assistant asks the processor for its state over your own network.
+Home Assistant asks the processor for its state over your own network. The
+manifest also declares its connectivity as *Local network*, so the integration
+shows up under that filter in Home Assistant's Marketplace.
 
 This covers the integration itself; what Home Assistant does (for example its
 optional analytics) is up to your Home Assistant settings.

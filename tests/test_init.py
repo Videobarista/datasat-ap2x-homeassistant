@@ -373,11 +373,14 @@ async def test_volume_steps_read_the_fader_first(
     )
     mock_client.set_fader.assert_awaited_once_with(29)
 
+    # A fader the unit does not report is never stepped from a guess.
     mock_client.set_fader.reset_mock()
     mock_client.get_fader.return_value = None
-    await hass.services.async_call(
-        MEDIA_PLAYER_DOMAIN, SERVICE_VOLUME_UP, {ATTR_ENTITY_ID: player}, blocking=True
-    )
+    with pytest.raises(ServiceValidationError) as caught:
+        await hass.services.async_call(
+            MEDIA_PLAYER_DOMAIN, SERVICE_VOLUME_UP, {ATTR_ENTITY_ID: player}, blocking=True
+        )
+    assert caught.value.translation_key == "fader_unknown"
     mock_client.set_fader.assert_not_awaited()
     await _unload(hass, mock_config_entry)
 

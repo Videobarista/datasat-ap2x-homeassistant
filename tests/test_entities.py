@@ -15,18 +15,23 @@ from custom_components.datasat_ap2x.const import (
     DOMAIN,
 )
 from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
-from homeassistant.components.media_player import DOMAIN as MEDIA_PLAYER_DOMAIN
+from homeassistant.components.media_player import (
+    DOMAIN as MEDIA_PLAYER_DOMAIN,
+    MediaPlayerEntityFeature,
+)
 from homeassistant.components.number import ATTR_VALUE, DOMAIN as NUMBER_DOMAIN, SERVICE_SET_VALUE
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_FRIENDLY_NAME,
+    ATTR_SUPPORTED_FEATURES,
     SERVICE_TURN_OFF,
     SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
     STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
     Platform,
 )
 from homeassistant.core import HomeAssistant
@@ -202,6 +207,8 @@ async def test_switch_states(
     """The switches follow the processor; the screensaver remembers what was set."""
     await _setup(hass, mock_config_entry)
     screensaver = _entity_id(hass, Platform.SWITCH, "screensaver")
+    # The unit cannot report it, so it is unknown until Home Assistant sets it.
+    assert hass.states.get(screensaver).state == STATE_UNKNOWN
     await hass.services.async_call(
         SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: screensaver}, blocking=True
     )
@@ -326,4 +333,66 @@ async def test_all_boards_while_processor_is_off(
     await _setup(hass, mock_config_entry)
     registry = er.async_get(hass)
     assert registry.async_get_entity_id(Platform.BINARY_SENSOR, DOMAIN, f"{MAC}_volts_h338")
+    await _unload(hass, mock_config_entry)
+
+
+async def test_unknown_values_disable_their_controls(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A value the processor does not report is never shown as a default or sent from."""
+    capabilities = make_capabilities()
+    capabilities.volume_db = True
+    mock_client.get_volume_db.return_value = 200
+    with patch(
+        "custom_components.datasat_ap2x.probe_capabilities",
+        new=AsyncMock(return_value=capabilities),
+    ):
+        await _setup(hass, mock_config_entry)
+    player = _entity_id(hass, Platform.MEDIA_PLAYER, "media_player")
+    controls = [
+        _entity_id(hass, Platform.NUMBER, "fader"),
+        _entity_id(hass, Platform.NUMBER, "volume_db"),
+        _entity_id(hass, Platform.NUMBER, "monitor_level"),
+        _entity_id(hass, Platform.SWITCH, "mute"),
+        _entity_id(hass, Platform.SWITCH, "monitor_mute"),
+    ]
+    volume_features = (
+        MediaPlayerEntityFeature.VOLUME_SET
+        | MediaPlayerEntityFeature.VOLUME_STEP
+        | MediaPlayerEntityFeature.VOLUME_MUTE
+    )
+    features = hass.states.get(player).attributes[ATTR_SUPPORTED_FEATURES]
+    assert features & volume_features == volume_features
+
+    # The unit answers, but does not report these values.
+    for getter in (
+        "get_fader",
+        "get_volume_db",
+        "get_muted",
+        "get_monitor_level",
+        "get_monitor_muted",
+    ):
+        getattr(mock_client, getter).return_value = None
+    coordinator = mock_config_entry.runtime_data.coordinator
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    for entity_id in controls:
+        assert hass.states.get(entity_id).state == STATE_UNAVAILABLE, entity_id
+    state = hass.states.get(player)
+    assert state.state == STATE_ON
+    assert state.attributes[ATTR_SUPPORTED_FEATURES] & volume_features == 0
+
+    # Reported again: the controls come back.
+    mock_client.get_fader.return_value = 70
+    mock_client.get_volume_db.return_value = 200
+    mock_client.get_muted.return_value = False
+    mock_client.get_monitor_level.return_value = 70
+    mock_client.get_monitor_muted.return_value = False
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    for entity_id in controls:
+        assert hass.states.get(entity_id).state != STATE_UNAVAILABLE, entity_id
+    features = hass.states.get(player).attributes[ATTR_SUPPORTED_FEATURES]
+    assert features & volume_features == volume_features
     await _unload(hass, mock_config_entry)

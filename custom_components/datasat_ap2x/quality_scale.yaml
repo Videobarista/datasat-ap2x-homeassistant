@@ -68,7 +68,9 @@ rules:
       IP address and last seen stay available to show that state. The media
       player reports a processor that does not answer as off, like a TV that is
       switched off: these units are switched off at the rack daily, and the
-      unit is in fact off then.
+      unit is in fact off then. A slider or switch whose value the processor
+      does not report is unavailable too, and the media player hides its volume
+      and mute controls then, so no command starts from an unknown value.
   integration-owner: done
   log-when-unavailable:
     status: done

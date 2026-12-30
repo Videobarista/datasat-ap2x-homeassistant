@@ -117,6 +117,9 @@
     "unknown_format": {
       "message": "Deze processor heeft geen format met de naam {format}."
     },
+    "fader_unknown": {
+      "message": "De faderstand van {title} is onbekend, dus het volume kan niet stapsgewijs omhoog of omlaag. Stel het volume in op een vaste waarde."
+    },
     "pulse_disabled": {
       "message": "GPIO-pulsen staan uit voor {title}. Zet 'GPIO-pulsactie toestaan' aan in de opties van de integratie."
     },

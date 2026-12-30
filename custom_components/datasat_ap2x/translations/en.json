@@ -117,6 +117,9 @@
     "unknown_format": {
       "message": "This processor has no format named {format}."
     },
+    "fader_unknown": {
+      "message": "The fader position of {title} is unknown, so the volume cannot be stepped. Set the volume to a level instead."
+    },
     "pulse_disabled": {
       "message": "GPIO pulses are switched off for {title}. Turn on 'Allow the GPIO pulse action' in the integration options."
     },

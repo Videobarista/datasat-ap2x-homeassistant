@@ -40,6 +40,9 @@ import sys
 
 # The IoT class the manifest must declare.
 IOT_CLASS = "local_polling"
+# The connectivity the manifest must declare: the local network, nothing else.
+# Home Assistant's Marketplace filters integrations on it.
+CONNECTIVITY = ["network"]
 # The only file that may open connections, the only call it may use for that,
 # and the only target that call may be given: the address and port from the
 # configuration, stored on the client object.
@@ -188,12 +191,17 @@ def _is_allowed_import(module: str) -> bool:
 
 
 def check_manifest(integration: Path) -> list[str]:
-    """Check the manifest for cloud use, discovery, dependencies and requirements."""
+    """Check the manifest for cloud use, connectivity, discovery, dependencies and requirements."""
     manifest = json.loads((integration / "manifest.json").read_text(encoding="utf-8"))
     problems = []
     iot_class = str(manifest.get("iot_class", ""))
     if iot_class != IOT_CLASS:
         problems.append(f"manifest.json: iot_class is {iot_class!r}, expected {IOT_CLASS!r}")
+    connectivity = manifest.get("connectivity")
+    if connectivity != CONNECTIVITY:
+        problems.append(
+            f"manifest.json: connectivity is {connectivity!r}, expected {CONNECTIVITY!r}"
+        )
     dependencies = set(manifest.get("dependencies", [])) | set(
         manifest.get("after_dependencies", [])
     )
@@ -354,7 +362,10 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(f"  FAIL {problem}")
         return 1
-    print(f"  OK   manifest: {IOT_CLASS}, no dependencies or requirements")
+    print(
+        f"  OK   manifest: {IOT_CLASS}, connectivity {', '.join(CONNECTIVITY)}, "
+        "no dependencies or requirements"
+    )
     print("  OK   discovery: only the allowed DHCP matchers (Datasat MAC block)")
     print("  OK   imports: only the standard library modules, voluptuous and Home Assistant")
     print("       modules on the allowlist")

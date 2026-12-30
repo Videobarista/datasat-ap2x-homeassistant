@@ -84,12 +84,17 @@ class Ap2xMediaPlayer(Ap2xEntity, MediaPlayerEntity):
 
     @property
     def supported_features(self) -> MediaPlayerEntityFeature:
-        """Expose the features that this unit and this configuration support."""
-        features = (
-            MediaPlayerEntityFeature.VOLUME_SET
-            | MediaPlayerEntityFeature.VOLUME_STEP
-            | MediaPlayerEntityFeature.VOLUME_MUTE
-        )
+        """Expose the features that this unit and this configuration support.
+
+        The volume and mute controls are only offered while the processor reports
+        the fader and the mute state, so the dashboard never shows a slider or a
+        mute button that starts from a value nobody read from the unit.
+        """
+        features = MediaPlayerEntityFeature(0)
+        if self.coordinator.data.fader is not None:
+            features |= MediaPlayerEntityFeature.VOLUME_SET | MediaPlayerEntityFeature.VOLUME_STEP
+        if self.coordinator.data.muted is not None:
+            features |= MediaPlayerEntityFeature.VOLUME_MUTE
         if self._formats:
             features |= MediaPlayerEntityFeature.SELECT_SOURCE
         if (
@@ -158,13 +163,18 @@ class Ap2xMediaPlayer(Ap2xEntity, MediaPlayerEntity):
 
         The polled value can be out of date: the front panel or another controller
         may have moved the fader since the last poll, and stepping from a stale
-        value would make the level jump.
+        value would make the level jump. When the unit does not report its fader,
+        nothing is sent: the caller is told to set an absolute level instead.
         """
         client = self.coordinator.client
         current = await client.get_fader()
         if current is None:
             _LOGGER.debug("Fader position of %s unknown, not stepping", client.host)
-            return
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="fader_unknown",
+                translation_placeholders={"title": self._entry.title},
+            )
         await client.set_fader(current + delta)
 
     async def async_mute_volume(self, mute: bool) -> None:

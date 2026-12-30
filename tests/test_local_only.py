@@ -233,6 +233,7 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
     manifest = json.loads((leaky / "manifest.json").read_text())
     manifest.update(
         iot_class="cloud_polling",
+        connectivity=["network", "cloud"],
         requirements=["phonehome==1.0"],
         dependencies=["cloud"],
         zeroconf=["_datasat._tcp.local."],
@@ -283,6 +284,7 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
     text = "\n".join(problems)
     for expected in (
         "iot_class is 'cloud_polling'",
+        "connectivity is ['network', 'cloud'], expected ['network']",
         "requirement 'phonehome==1.0' is not allowed",
         "depends on 'cloud'",
         "declares discovery via 'zeroconf'",

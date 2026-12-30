@@ -50,6 +50,11 @@ class Ap2xFaderNumber(Ap2xEntity, NumberEntity):
         fader = self.coordinator.data.fader
         return None if fader is None else round(fader / 10, 1)
 
+    @property
+    def available(self) -> bool:
+        """Offer the slider only while the processor reports the fader position."""
+        return super().available and self.native_value is not None
+
     async def async_set_native_value(self, value: float) -> None:
         """Set the fader position in front-panel units."""
         tenths = round(value * 10)
@@ -75,6 +80,11 @@ class Ap2xVolumeNumber(Ap2xEntity, NumberEntity):
         """Return the volume in dB, negative below reference."""
         volume = self.coordinator.data.volume_db
         return None if volume is None else round(-volume / 10, 1)
+
+    @property
+    def available(self) -> bool:
+        """Offer the control only while the processor reports the volume."""
+        return super().available and self.native_value is not None
 
     async def async_set_native_value(self, value: float) -> None:
         """Set the volume in dB."""
@@ -102,6 +112,11 @@ class Ap2xMonitorLevelNumber(Ap2xEntity, NumberEntity):
     def native_value(self) -> int | None:
         """Return the monitor level."""
         return self.coordinator.data.monitor_level
+
+    @property
+    def available(self) -> bool:
+        """Offer the slider only while the processor reports the monitor level."""
+        return super().available and self.native_value is not None
 
     async def async_set_native_value(self, value: float) -> None:
         """Set the monitor level."""
