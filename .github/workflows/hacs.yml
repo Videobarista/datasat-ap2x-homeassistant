@@ -16,14 +16,26 @@ jobs:
     name: HACS validation
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
+      # Runs the same image as hacs/action, with the same inputs GitHub would pass
+      # it, but also fails on warnings: the HACS store review does not accept them
+      # either. The image prints warnings as ::WARNING:: lines, which GitHub also
+      # shows as annotations.
       # Deliberately not pinned: the HACS checks have to follow current HACS rules,
       # and they run with read-only permissions and no secrets.
-      - name: Run HACS validation
-        uses: hacs/action@main
-        with:
-          category: integration
+      - name: Run HACS validation (warnings fail too)
+        shell: bash
+        env:
+          INPUT_GITHUB_TOKEN: ${{ github.token }}
+          INPUT_CATEGORY: integration
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -e INPUT_GITHUB_TOKEN -e INPUT_CATEGORY \
+            -e GITHUB_REPOSITORY -e GITHUB_ACTOR \
+            -e GITHUB_EVENT_PATH=/github/workflow/event.json \
+            -v "$GITHUB_EVENT_PATH:/github/workflow/event.json:ro" \
+            ghcr.io/hacs/action:main 2>&1 | tee hacs.log
+          if grep -qiE '^::warning::' hacs.log; then
+            echo "::error title=HACS::HACS validation reported warnings, see the lines above"
+            exit 1
+          fi
