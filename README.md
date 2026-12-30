@@ -7,8 +7,8 @@
 [![CodeQL](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/codeql.yml)
 [![Tests](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/Videobarista/datasat-ap2x-homeassistant?display_name=tag)](https://github.com/Videobarista/datasat-ap2x-homeassistant/releases)
-[![GitHub stars](https://img.shields.io/github/stars/Videobarista/datasat-ap2x-homeassistant?style=flat&logo=github)](https://github.com/Videobarista/datasat-ap2x-homeassistant/stargazers)
 
+[![GitHub stars](https://img.shields.io/github/stars/Videobarista/datasat-ap2x-homeassistant?style=flat&logo=github)](https://github.com/Videobarista/datasat-ap2x-homeassistant/stargazers)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Local only](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/datasat-ap2x-homeassistant/actions/workflows/local-only.yml)
 [![IoT class](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FVideobarista%2Fdatasat-ap2x-homeassistant%2Fmain%2Fcustom_components%2Fdatasat_ap2x%2Fmanifest.json&query=%24.iot_class&label=IoT%20class&color=41BDF5)](#local-only)
